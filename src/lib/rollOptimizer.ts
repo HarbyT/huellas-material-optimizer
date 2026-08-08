@@ -23,6 +23,30 @@ interface RowPlan {
   rows: RowPattern[];
 }
 
+function emptyRollResult(input: RollInput, warnings: string[]): RollOptimizationResult {
+  return {
+    piecesPerRow: 0,
+    rows: 0,
+    rotation: 0,
+    linearMeters: 0,
+    recommendedLinearMeters: 0,
+    materialArea: 0,
+    purchasedArea: 0,
+    printedArea: 0,
+    wasteArea: 0,
+    utilizationPercent: 0,
+    wastePercent: 0,
+    remainingLength: Math.max(0, input.availableLength) / 1000,
+    materialCost: undefined,
+    costPerPiece: undefined,
+    layout: [],
+    warnings,
+    panelizationRequired: true,
+    mixedOrientation: false,
+    rowPattern: [],
+  };
+}
+
 function buildPatterns(
   input: RollInput,
   itemWidth: number,
@@ -30,6 +54,7 @@ function buildPatterns(
 ): RowPattern[] {
   const printableWidth =
     input.printableWidth - input.marginLeft - input.marginRight;
+  if (printableWidth <= 0 || itemWidth <= 0 || itemHeight <= 0) return [];
   const maxNormal = safeFloor(
     (printableWidth + input.gaps.x) / (itemWidth + input.gaps.x),
   );
@@ -115,6 +140,28 @@ export function optimizeRoll(input: RollInput): RollOptimizationResult {
   const printableWidth =
     input.printableWidth - input.marginLeft - input.marginRight;
   const warnings = [...errors];
+  const nonNegativeSettings = [
+    ...Object.values(input.bleed),
+    ...Object.values(input.gaps),
+    input.marginLeft,
+    input.marginRight,
+    input.leader,
+    input.trailer,
+  ].every((value) => Number.isFinite(value) && value >= 0);
+  const validGeometry = [
+    input.rollWidth,
+    input.availableLength,
+    input.printableWidth,
+    input.itemWidth,
+    input.itemHeight,
+    itemW,
+    itemH,
+    printableWidth,
+  ].every((value) => Number.isFinite(value) && value > 0);
+  if (!nonNegativeSettings || !validGeometry) {
+    warnings.push('Completa las medidas con valores mayores que cero para generar el montaje.');
+    return emptyRollResult(input, warnings);
+  }
   const plan = chooseRowPlan(input, itemW, itemH, Math.max(0, input.quantity));
   const panelizationRequired = !plan;
   if (panelizationRequired)

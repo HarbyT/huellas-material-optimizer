@@ -22,6 +22,11 @@ button { cursor: pointer; }
 @media print { body { background: white; }.sidebar, .top-actions, .mode-switch, .form-column, .comparison-section, .history-section, .preview-note, .toggle { display: none !important; }.main { width: 100%; padding: 15px; }.topbar { margin-bottom: 12px; }.workspace { display: grid; grid-template-columns: 1.2fr .8fr; }.preview-card { min-height: auto; border: 0; padding: 0; background: white; }.preview-art svg { max-height: 420px; }.results-column { display: block; }.result-card, .cost-card, .stat { break-inside: avoid; }.eyebrow { color: #557; } }
 
 .unit-toolbar { display: flex; align-items: center; gap: 10px; margin: -8px 0 18px; color: #6f8588; font-size: 11px; }
+.section-toggle { display: inline-flex; align-items: center; gap: 8px; border: 0; padding: 0; background: transparent; color: var(--ink); font: 800 13px inherit; }
+.section-toggle svg { color: var(--teal); flex-shrink: 0; }
+.section-toggle svg.rotated { transform: rotate(180deg); }
+.section-toggle small { margin-left: 3px; padding: 3px 5px; border-radius: 4px; background: #eef5f2; color: #789094; font: 9px 'DM Mono', monospace; letter-spacing: .02em; }
+.section-toggle:hover { color: var(--teal); }
 .unit-toolbar > span { font-weight: 800; color: var(--ink); }
 .unit-toolbar small { color: #8a9b9d; font-size: 10px; }
 .unit-switch { display: inline-flex; gap: 3px; padding: 3px; background: #e4ece9; border-radius: 8px; }

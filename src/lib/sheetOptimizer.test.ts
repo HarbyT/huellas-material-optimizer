@@ -37,4 +37,9 @@ describe('optimizeSheet', () => {
     expect(result.orientation90Count).toBe(6);
     expect(result.alternatives.length).toBeGreaterThan(1);
   });
+  it('devuelve una advertencia segura cuando una medida queda en cero', () => {
+    const result = optimizeSheet({ ...base, finishedWidth: 0, finishedHeight: 0 });
+    expect(result.piecesPerSheet).toBe(0);
+    expect(result.warnings.some((warning) => warning.includes('mayores que cero'))).toBe(true);
+  });
 });

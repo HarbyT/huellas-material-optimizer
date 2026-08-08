@@ -133,6 +133,13 @@ function Field({
         : value
       : value;
   const displayStep = dimension && unit === "cm" ? 0.1 : step;
+  const [draftValue, setDraftValue] = useState(() =>
+    displayValue === "" ? "" : String(displayValue),
+  );
+  const [editing, setEditing] = useState(false);
+  useEffect(() => {
+    if (!editing) setDraftValue(displayValue === "" ? "" : String(displayValue));
+  }, [displayValue, editing]);
   return (
     <label className="field">
       <span>{label}</span>
@@ -141,14 +148,26 @@ function Field({
           type="number"
           min={min}
           step={displayStep}
-          value={displayValue}
+          value={draftValue}
+          onFocus={() => setEditing(true)}
           onChange={(event) => {
-            if (event.target.value === "") {
-              onChange(0);
-              return;
+            const raw = event.target.value;
+            setDraftValue(raw);
+            if (raw !== "") {
+              const next = Number(raw);
+              onChange(dimension && unit === "cm" ? next * 10 : next);
             }
-            const next = Number(event.target.value);
-            onChange(dimension && unit === "cm" ? next * 10 : next);
+          }}
+          onBlur={() => {
+            setEditing(false);
+            if (draftValue === "") {
+              if (dimension) {
+                setDraftValue("0");
+                onChange(0);
+              } else {
+                onChange("");
+              }
+            }
           }}
         />
         <small>{dimension && unit ? unit : suffix}</small>
@@ -162,22 +181,41 @@ function Section({
   icon,
   children,
   right,
+  collapsible = false,
+  defaultOpen = true,
 }: {
   title: string;
   icon?: React.ReactNode;
   children: React.ReactNode;
   right?: React.ReactNode;
+  collapsible?: boolean;
+  defaultOpen?: boolean;
 }) {
+  const [open, setOpen] = useState(defaultOpen);
   return (
     <section className="form-section">
       <div className="section-title">
-        <div>
-          {icon}
-          {title}
-        </div>
+        {collapsible ? (
+          <button
+            className="section-toggle"
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen((current) => !current)}
+          >
+            {icon}
+            <span>{title}</span>
+            <ChevronDown size={15} className={open ? "rotated" : ""} />
+            <small>Opcional</small>
+          </button>
+        ) : (
+          <div>
+            {icon}
+            {title}
+          </div>
+        )}
         {right}
       </div>
-      {children}
+      {(!collapsible || open) && children}
     </section>
   );
 }
@@ -965,6 +1003,8 @@ function App() {
                 <Section
                   title="Preprensa"
                   icon={<Plus size={16} />}
+                  collapsible
+                  defaultOpen={false}
                   right={
                     <button
                       className="text-button"
@@ -1040,6 +1080,8 @@ function App() {
                 <Section
                   title="Márgenes y orientación"
                   icon={<ArrowUp size={16} />}
+                  collapsible
+                  defaultOpen={false}
                   right={
                     <button
                       className="text-button"
@@ -1173,6 +1215,8 @@ function App() {
                 <Section
                   title="Merma adicional"
                   icon={<AlertTriangle size={16} />}
+                  collapsible
+                  defaultOpen={false}
                 >
                   <div className="form-grid">
                     <Field
@@ -1326,6 +1370,8 @@ function App() {
                 <Section
                   title="Sangrado y separación"
                   icon={<Plus size={16} />}
+                  collapsible
+                  defaultOpen={false}
                   right={
                     <button
                       className="text-button"

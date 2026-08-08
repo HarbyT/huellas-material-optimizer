@@ -59,6 +59,49 @@ function candidateKey(candidate: LayoutCandidate) {
   ].join('|');
 }
 
+function emptySheetResult(
+  input: SheetInput,
+  availableWidth: number,
+  availableHeight: number,
+  warnings: string[],
+): SheetOptimizationResult {
+  const safeSheetWidth = Number.isFinite(input.sheetWidth) && input.sheetWidth > 0 ? input.sheetWidth : 0;
+  const safeSheetHeight = Number.isFinite(input.sheetHeight) && input.sheetHeight > 0 ? input.sheetHeight : 0;
+  const sheetArea = safeSheetWidth * safeSheetHeight;
+  const usableArea = Number.isFinite(availableWidth) && Number.isFinite(availableHeight)
+    ? Math.max(0, availableWidth * availableHeight)
+    : 0;
+  const machineCompatible = input.machine
+    ? safeSheetWidth <= input.machine.maxWidth && safeSheetHeight <= input.machine.maxHeight
+    : undefined;
+  return {
+    piecesPerSheet: 0,
+    orientation0Count: 0,
+    orientation90Count: 0,
+    sheetsRequired: 0,
+    recommendedSheets: 0,
+    productionCapacity: 0,
+    overrun: 0,
+    utilizationPercent: 0,
+    wastePercent: 0,
+    sheetArea,
+    usableArea,
+    usedArea: 0,
+    wasteArea: sheetArea,
+    weightPerSheetKg: Math.max(0, calculateSheetWeight(input, 1)),
+    totalWeightKg: 0,
+    finishedWeightKg: Math.max(0, calculateFinishedWeight(input, Math.max(0, input.quantity))),
+    materialCost: calculateCost(input.pricePerSheet, 0, 0)?.total,
+    wasteCost: calculateCost(input.pricePerSheet, 0, 0)?.waste,
+    costPerFinishedUnit: undefined,
+    layout: [],
+    strategy: 'Sin montaje',
+    warnings,
+    machineCompatible,
+    alternatives: [],
+  };
+}
+
 export function optimizeSheet(input: SheetInput): SheetOptimizationResult {
   const values = { sheetWidth: input.sheetWidth, sheetHeight: input.sheetHeight, finishedWidth: input.finishedWidth, finishedHeight: input.finishedHeight, quantity: input.quantity, grammage: input.grammage };
   const errors = validateFinitePositive(values, ['quantity']);
@@ -66,6 +109,25 @@ export function optimizeSheet(input: SheetInput): SheetOptimizationResult {
   const availableWidth = input.sheetWidth - input.margins.left - input.margins.right;
   const availableHeight = input.sheetHeight - input.margins.top - input.margins.bottom - input.margins.gripper;
   const warnings = [...errors];
+  const nonNegativeSettings = [
+    ...Object.values(input.bleed),
+    ...Object.values(input.gaps),
+    ...Object.values(input.margins),
+  ].every((value) => Number.isFinite(value) && value >= 0);
+  const validGeometry = [
+    input.sheetWidth,
+    input.sheetHeight,
+    input.finishedWidth,
+    input.finishedHeight,
+    d.w,
+    d.h,
+    availableWidth,
+    availableHeight,
+  ].every((value) => Number.isFinite(value) && value > 0);
+  if (!nonNegativeSettings || !validGeometry) {
+    warnings.push('Completa las medidas con valores mayores que cero para generar el montaje.');
+    return emptySheetResult(input, availableWidth, availableHeight, warnings);
+  }
   if (availableWidth <= 0 || availableHeight <= 0) warnings.push('Los márgenes y la pinza consumen el área completa del pliego.');
   const fitsNormal = d.w <= availableWidth && d.h <= availableHeight;
   const fitsRotated = d.h <= availableWidth && d.w <= availableHeight;

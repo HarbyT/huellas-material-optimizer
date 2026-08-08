@@ -55,4 +55,9 @@ describe("optimizeRoll", () => {
     expect(result.rows).toBe(1);
     expect(result.rowPattern[0]).toEqual({ normal: 1, rotated: 1 });
   });
+  it("devuelve una advertencia segura cuando una medida queda en cero", () => {
+    const result = optimizeRoll({ ...base, itemWidth: 0 });
+    expect(result.rows).toBe(0);
+    expect(result.warnings.some((warning) => warning.includes("mayores que cero"))).toBe(true);
+  });
 });
