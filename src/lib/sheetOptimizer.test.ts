@@ -22,4 +22,19 @@ describe('optimizeSheet', () => {
     const result = optimizeSheet({ ...base, quantity: 1, finishedWidth: 190, finishedHeight: 260, gaps: { x: 3, y: 3 }, margins: { left: 10, right: 10, top: 10, bottom: 10, gripper: 5 } });
     expect(result.piecesPerSheet).toBeGreaterThan(0);
   });
+  it('encuentra 10 piezas en un pliego de 100 x 70 cm usando bandas mixtas', () => {
+    const result = optimizeSheet({
+      ...base,
+      sheetWidth: 1000,
+      sheetHeight: 700,
+      finishedWidth: 220,
+      finishedHeight: 280,
+      quantity: 10,
+      orientation: 'allow-rotation',
+    });
+    expect(result.piecesPerSheet).toBe(10);
+    expect(result.orientation0Count).toBe(4);
+    expect(result.orientation90Count).toBe(6);
+    expect(result.alternatives.length).toBeGreaterThan(1);
+  });
 });

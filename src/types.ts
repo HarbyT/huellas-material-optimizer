@@ -1,6 +1,7 @@
 export type GrainDirection = 'unknown' | 'parallelLong' | 'parallelShort' | 'parallelWidth' | 'parallelHeight';
 export type ProductGrain = 'indifferent' | 'parallelWidth' | 'parallelHeight' | 'parallelSpine';
 export type SheetOrientation = 'auto' | 'no-rotate' | 'allow-rotation' | 'grain';
+export type Unit = 'mm' | 'cm';
 export type MachineType = 'Offset' | 'Digital' | 'Guillotina' | 'Plotter' | 'Gran formato';
 
 export interface Bleed { top: number; bottom: number; left: number; right: number }
@@ -38,6 +39,16 @@ export interface SheetOptimizationResult {
   weightPerSheetKg: number; totalWeightKg: number; finishedWeightKg: number;
   materialCost?: number; wasteCost?: number; costPerFinishedUnit?: number;
   layout: LayoutPiece[]; strategy: string; warnings: string[]; machineCompatible?: boolean;
+  alternatives: Array<{
+    piecesPerSheet: number;
+    orientation0Count: number;
+    orientation90Count: number;
+    usedArea: number;
+    utilizationPercent: number;
+    wastePercent: number;
+    strategy: string;
+    layout: LayoutPiece[];
+  }>;
 }
 
 export interface RollInput {

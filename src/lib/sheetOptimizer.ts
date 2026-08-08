@@ -50,6 +50,15 @@ function compare(a: LayoutCandidate, b: LayoutCandidate) {
   return a.piecesPerSheet - b.piecesPerSheet || utilizationA - utilizationB || b.complexity - a.complexity;
 }
 
+function candidateKey(candidate: LayoutCandidate) {
+  return [
+    candidate.strategy,
+    candidate.orientation0Count,
+    candidate.orientation90Count,
+    candidate.layout.map((piece) => `${piece.x},${piece.y},${piece.width},${piece.height}`).join(';'),
+  ].join('|');
+}
+
 export function optimizeSheet(input: SheetInput): SheetOptimizationResult {
   const values = { sheetWidth: input.sheetWidth, sheetHeight: input.sheetHeight, finishedWidth: input.finishedWidth, finishedHeight: input.finishedHeight, quantity: input.quantity, grammage: input.grammage };
   const errors = validateFinitePositive(values, ['quantity']);
@@ -76,7 +85,10 @@ export function optimizeSheet(input: SheetInput): SheetOptimizationResult {
     if (grain.zero) candidates.push(grid(input, d.w, d.h, 0, input.margins.left, input.margins.top + input.margins.gripper, availableWidth, availableHeight));
     if (grain.ninety) candidates.push(grid(input, d.h, d.w, 90, input.margins.left, input.margins.top + input.margins.gripper, availableWidth, availableHeight));
   }
-  const best = candidates.sort((a, b) => compare(b, a))[0] ?? { orientation0Count: 0, orientation90Count: 0, piecesPerSheet: 0, usedArea: 0, complexity: 99, strategy: 'Sin montaje', layout: [] };
+  const rankedCandidates = candidates
+    .sort((a, b) => compare(b, a))
+    .filter((candidate, index, all) => all.findIndex((other) => candidateKey(other) === candidateKey(candidate)) === index);
+  const best = rankedCandidates[0] ?? { orientation0Count: 0, orientation90Count: 0, piecesPerSheet: 0, usedArea: 0, complexity: 99, strategy: 'Sin montaje', layout: [] };
   const sheetArea = input.sheetWidth * input.sheetHeight;
   const usableArea = Math.max(0, availableWidth * availableHeight);
   const sheetsRequired = input.quantity > 0 && best.piecesPerSheet > 0 ? safeCeil(input.quantity / best.piecesPerSheet) : 0;
@@ -88,5 +100,15 @@ export function optimizeSheet(input: SheetInput): SheetOptimizationResult {
   const weightPerSheetKg = calculateSheetWeight(input, 1);
   const machineCompatible = input.machine ? input.sheetWidth <= input.machine.maxWidth && input.sheetHeight <= input.machine.maxHeight : undefined;
   if (machineCompatible === false) warnings.push(`Este montaje de ${input.sheetWidth} × ${input.sheetHeight} mm no cabe en la máquina seleccionada.`);
-  return { piecesPerSheet: best.piecesPerSheet, orientation0Count: best.orientation0Count, orientation90Count: best.orientation90Count, sheetsRequired, recommendedSheets, productionCapacity: best.piecesPerSheet * recommendedSheets, overrun, utilizationPercent: sheetArea ? (usedArea / sheetArea) * 100 : 0, wastePercent: sheetArea ? (wasteArea / sheetArea) * 100 : 0, sheetArea, usableArea, usedArea, wasteArea, weightPerSheetKg, totalWeightKg: calculateSheetWeight(input, recommendedSheets), finishedWeightKg: calculateFinishedWeight(input, input.quantity), materialCost: cost?.total, wasteCost: cost?.waste, costPerFinishedUnit: cost ? cost.total / Math.max(1, input.quantity) : undefined, layout: best.layout, strategy: best.strategy, warnings, machineCompatible };
+  const alternatives = rankedCandidates.slice(0, 6).map((candidate) => ({
+    piecesPerSheet: candidate.piecesPerSheet,
+    orientation0Count: candidate.orientation0Count,
+    orientation90Count: candidate.orientation90Count,
+    usedArea: candidate.usedArea,
+    utilizationPercent: sheetArea ? (candidate.usedArea / sheetArea) * 100 : 0,
+    wastePercent: sheetArea ? (Math.max(0, sheetArea - candidate.usedArea) / sheetArea) * 100 : 0,
+    strategy: candidate.strategy,
+    layout: candidate.layout,
+  }));
+  return { piecesPerSheet: best.piecesPerSheet, orientation0Count: best.orientation0Count, orientation90Count: best.orientation90Count, sheetsRequired, recommendedSheets, productionCapacity: best.piecesPerSheet * recommendedSheets, overrun, utilizationPercent: sheetArea ? (usedArea / sheetArea) * 100 : 0, wastePercent: sheetArea ? (wasteArea / sheetArea) * 100 : 0, sheetArea, usableArea, usedArea, wasteArea, weightPerSheetKg, totalWeightKg: calculateSheetWeight(input, recommendedSheets), finishedWeightKg: calculateFinishedWeight(input, input.quantity), materialCost: cost?.total, wasteCost: cost?.waste, costPerFinishedUnit: cost ? cost.total / Math.max(1, input.quantity) : undefined, layout: best.layout, strategy: best.strategy, warnings, machineCompatible, alternatives };
 }

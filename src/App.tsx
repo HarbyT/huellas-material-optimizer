@@ -39,6 +39,7 @@ import type {
   RollInput,
   SheetInput,
   SheetOrientation,
+  Unit,
 } from "./types";
 
 const mm = (value: number) =>
@@ -55,6 +56,8 @@ const num = (value: number, digits = 2) =>
   new Intl.NumberFormat("es-CO", { maximumFractionDigits: digits }).format(
     value,
   );
+const dimensionLabel = (valueMm: number, unit: Unit) =>
+  `${num(unit === "cm" ? valueMm / 10 : valueMm, unit === "cm" ? 2 : 1)} ${unit}`;
 const id = () => Math.random().toString(36).slice(2, 9);
 
 const defaultSheet: SheetInput = {
@@ -113,6 +116,8 @@ function Field({
   suffix = "mm",
   step = 1,
   min = 0,
+  unit,
+  dimension = false,
 }: {
   label: string;
   value: number | string;
@@ -120,7 +125,16 @@ function Field({
   suffix?: string;
   step?: number;
   min?: number;
+  unit?: Unit;
+  dimension?: boolean;
 }) {
+  const displayValue =
+    dimension && typeof value === "number" && unit
+      ? unit === "cm"
+        ? value / 10
+        : value
+      : value;
+  const displayStep = dimension && unit === "cm" ? 0.1 : step;
   return (
     <label className="field">
       <span>{label}</span>
@@ -128,13 +142,18 @@ function Field({
         <input
           type="number"
           min={min}
-          step={step}
-          value={value}
-          onChange={(event) =>
-            onChange(event.target.value === "" ? 0 : Number(event.target.value))
-          }
+          step={displayStep}
+          value={displayValue}
+          onChange={(event) => {
+            if (event.target.value === "") {
+              onChange(0);
+              return;
+            }
+            const next = Number(event.target.value);
+            onChange(dimension && unit === "cm" ? next * 10 : next);
+          }}
         />
-        <small>{suffix}</small>
+        <small>{dimension && unit ? unit : suffix}</small>
       </div>
     </label>
   );
@@ -189,15 +208,20 @@ function SheetPreview({
   input,
   result,
   showMeasures,
+  unit,
+  previewLayout,
 }: {
   input: SheetInput;
   result: ReturnType<typeof optimizeSheet>;
   showMeasures: boolean;
+  unit: Unit;
+  previewLayout?: ReturnType<typeof optimizeSheet>["layout"];
 }) {
   const max = 720;
   const scale = Math.min(max / input.sheetWidth, 470 / input.sheetHeight);
   const width = input.sheetWidth * scale;
   const height = input.sheetHeight * scale;
+  const layout = previewLayout ?? result.layout;
   return (
     <div className="preview-art sheet-art">
       <svg
@@ -270,7 +294,7 @@ function SheetPreview({
             textAnchor="middle"
             className="svg-label"
           >
-            {mm(input.sheetWidth)}
+            {dimensionLabel(input.sheetWidth, unit)}
           </text>
         )}
         <line x1="26" x2="26" y1="34" y2={34 + height} stroke="#738b90" />
@@ -290,10 +314,10 @@ function SheetPreview({
             transform={`rotate(-90 18 ${34 + height / 2})`}
             className="svg-label"
           >
-            {mm(input.sheetHeight)}
+            {dimensionLabel(input.sheetHeight, unit)}
           </text>
         )}
-        {result.layout.map((piece) => (
+        {layout.map((piece) => (
           <g key={piece.id}>
             <rect
               x={45 + piece.x * scale}
@@ -368,9 +392,11 @@ function SheetPreview({
 function RollPreview({
   input,
   result,
+  unit,
 }: {
   input: RollInput;
   result: ReturnType<typeof optimizeRoll>;
+  unit: Unit;
 }) {
   const width = 270;
   const visualLength = Math.max(1000, result.recommendedLinearMeters * 1000);
@@ -493,7 +519,10 @@ function RollPreview({
           className="svg-label"
         >
           área imprimible{" "}
-          {mm(input.printableWidth - input.marginLeft - input.marginRight)}
+          {dimensionLabel(
+            input.printableWidth - input.marginLeft - input.marginRight,
+            unit,
+          )}
         </text>
         <text
           x={rollX - 7}
@@ -518,7 +547,7 @@ function RollPreview({
           className="svg-label"
         >
           {num(result.recommendedLinearMeters)} m recomendados ·{" "}
-          {mm(input.rollWidth)} ancho
+          {dimensionLabel(input.rollWidth, unit)} ancho
         </text>
       </svg>
       <div className="legend">
@@ -548,6 +577,7 @@ function RollPreview({
 
 function App() {
   const [mode, setMode] = useState<"sheet" | "roll">("sheet");
+  const [unit, setUnit] = useState<Unit>("mm");
   const [sheet, setSheet] = useState<SheetInput>(defaultSheet);
   const [roll, setRoll] = useState<RollInput>(defaultRoll);
   const [showMeasures, setShowMeasures] = useState(true);
@@ -563,6 +593,7 @@ function App() {
     getHistory(),
   );
   const [showPresets, setShowPresets] = useState(false);
+  const [selectedAlternative, setSelectedAlternative] = useState(0);
   const [compareSort, setCompareSort] = useState<
     "cost" | "utilization" | "sheets" | "waste"
   >("cost");
@@ -581,6 +612,8 @@ function App() {
   );
   const rollResult = useMemo(() => optimizeRoll(roll), [roll]);
   const result = mode === "sheet" ? sheetResult : rollResult;
+  const selectedSheetOption =
+    sheetResult.alternatives[selectedAlternative] ?? sheetResult;
 
   useEffect(() => {
     saveMaterials(materials);
@@ -793,6 +826,24 @@ function App() {
             <ArrowDown size={17} /> Rollos y vinilo
           </button>
         </div>
+        <div className="unit-toolbar" aria-label="Unidad de medida">
+          <span>Medidas de trabajo</span>
+          <div className="unit-switch">
+            <button
+              className={unit === "mm" ? "selected" : ""}
+              onClick={() => setUnit("mm")}
+            >
+              mm
+            </button>
+            <button
+              className={unit === "cm" ? "selected" : ""}
+              onClick={() => setUnit("cm")}
+            >
+              cm
+            </button>
+          </div>
+          <small>El motor calcula internamente en milímetros.</small>
+        </div>
         <div className="workspace">
           <div className="form-column">
             {mode === "sheet" ? (
@@ -823,11 +874,15 @@ function App() {
                       label="Ancho del pliego"
                       value={sheet.sheetWidth}
                       onChange={(v) => updateSheet({ sheetWidth: Number(v) })}
+                      unit={unit}
+                      dimension
                     />
                     <Field
                       label="Largo del pliego"
                       value={sheet.sheetHeight}
                       onChange={(v) => updateSheet({ sheetHeight: Number(v) })}
+                      unit={unit}
+                      dimension
                     />
                     <Field
                       label="Gramaje"
@@ -866,6 +921,8 @@ function App() {
                       onChange={(v) =>
                         updateSheet({ finishedWidth: Number(v) })
                       }
+                      unit={unit}
+                      dimension
                     />
                     <Field
                       label="Alto final"
@@ -873,6 +930,8 @@ function App() {
                       onChange={(v) =>
                         updateSheet({ finishedHeight: Number(v) })
                       }
+                      unit={unit}
+                      dimension
                     />
                     <Field
                       label="Cantidad requerida"
@@ -925,6 +984,8 @@ function App() {
                       onChange={(v) =>
                         updateNestedSheet("bleed", { top: Number(v) })
                       }
+                      unit={unit}
+                      dimension
                     />
                     <Field
                       label="Inferior"
@@ -932,6 +993,8 @@ function App() {
                       onChange={(v) =>
                         updateNestedSheet("bleed", { bottom: Number(v) })
                       }
+                      unit={unit}
+                      dimension
                     />
                     <Field
                       label="Izquierdo"
@@ -939,6 +1002,8 @@ function App() {
                       onChange={(v) =>
                         updateNestedSheet("bleed", { left: Number(v) })
                       }
+                      unit={unit}
+                      dimension
                     />
                     <Field
                       label="Derecho"
@@ -946,6 +1011,8 @@ function App() {
                       onChange={(v) =>
                         updateNestedSheet("bleed", { right: Number(v) })
                       }
+                      unit={unit}
+                      dimension
                     />
                   </div>
                   <div className="mini-label gap-label">
@@ -958,6 +1025,8 @@ function App() {
                       onChange={(v) =>
                         updateNestedSheet("gaps", { x: Number(v) })
                       }
+                      unit={unit}
+                      dimension
                     />
                     <Field
                       label="Vertical"
@@ -965,6 +1034,8 @@ function App() {
                       onChange={(v) =>
                         updateNestedSheet("gaps", { y: Number(v) })
                       }
+                      unit={unit}
+                      dimension
                     />
                   </div>
                 </Section>
@@ -997,6 +1068,8 @@ function App() {
                       onChange={(v) =>
                         updateNestedSheet("margins", { left: Number(v) })
                       }
+                      unit={unit}
+                      dimension
                     />
                     <Field
                       label="Derecho"
@@ -1004,6 +1077,8 @@ function App() {
                       onChange={(v) =>
                         updateNestedSheet("margins", { right: Number(v) })
                       }
+                      unit={unit}
+                      dimension
                     />
                     <Field
                       label="Superior"
@@ -1011,6 +1086,8 @@ function App() {
                       onChange={(v) =>
                         updateNestedSheet("margins", { top: Number(v) })
                       }
+                      unit={unit}
+                      dimension
                     />
                     <Field
                       label="Inferior"
@@ -1018,6 +1095,8 @@ function App() {
                       onChange={(v) =>
                         updateNestedSheet("margins", { bottom: Number(v) })
                       }
+                      unit={unit}
+                      dimension
                     />
                   </div>
                   <div className="form-grid">
@@ -1027,6 +1106,8 @@ function App() {
                       onChange={(v) =>
                         updateNestedSheet("margins", { gripper: Number(v) })
                       }
+                      unit={unit}
+                      dimension
                     />
                     <label className="field">
                       <span>Optimización</span>
@@ -1131,6 +1212,8 @@ function App() {
                       label="Ancho del rollo"
                       value={roll.rollWidth}
                       onChange={(v) => updateRoll({ rollWidth: Number(v) })}
+                      unit={unit}
+                      dimension
                     />
                     <Field
                       label="Largo disponible"
@@ -1139,6 +1222,8 @@ function App() {
                         updateRoll({ availableLength: Number(v) })
                       }
                       suffix="mm"
+                      unit={unit}
+                      dimension
                     />
                     <Field
                       label="Costo por metro lineal"
@@ -1175,36 +1260,50 @@ function App() {
                       onChange={(v) =>
                         updateRoll({ printableWidth: Number(v) })
                       }
+                      unit={unit}
+                      dimension
                     />
                     <Field
                       label="Margen izquierdo"
                       value={roll.marginLeft}
                       onChange={(v) => updateRoll({ marginLeft: Number(v) })}
+                      unit={unit}
+                      dimension
                     />
                     <Field
                       label="Margen derecho"
                       value={roll.marginRight}
                       onChange={(v) => updateRoll({ marginRight: Number(v) })}
+                      unit={unit}
+                      dimension
                     />
                     <Field
                       label="Material de arranque"
                       value={roll.leader}
                       onChange={(v) => updateRoll({ leader: Number(v) })}
+                      unit={unit}
+                      dimension
                     />
                     <Field
                       label="Material final"
                       value={roll.trailer}
                       onChange={(v) => updateRoll({ trailer: Number(v) })}
+                      unit={unit}
+                      dimension
                     />
                     <Field
                       label="Ancho de pieza"
                       value={roll.itemWidth}
                       onChange={(v) => updateRoll({ itemWidth: Number(v) })}
+                      unit={unit}
+                      dimension
                     />
                     <Field
                       label="Alto de pieza"
                       value={roll.itemHeight}
                       onChange={(v) => updateRoll({ itemHeight: Number(v) })}
+                      unit={unit}
+                      dimension
                     />
                     <Field
                       label="Cantidad"
@@ -1245,6 +1344,8 @@ function App() {
                       onChange={(v) =>
                         updateRoll({ bleed: { ...roll.bleed, top: Number(v) } })
                       }
+                      unit={unit}
+                      dimension
                     />
                     <Field
                       label="Sangrado inf."
@@ -1254,6 +1355,8 @@ function App() {
                           bleed: { ...roll.bleed, bottom: Number(v) },
                         })
                       }
+                      unit={unit}
+                      dimension
                     />
                     <Field
                       label="Sangrado izq."
@@ -1263,6 +1366,8 @@ function App() {
                           bleed: { ...roll.bleed, left: Number(v) },
                         })
                       }
+                      unit={unit}
+                      dimension
                     />
                     <Field
                       label="Sangrado der."
@@ -1272,6 +1377,8 @@ function App() {
                           bleed: { ...roll.bleed, right: Number(v) },
                         })
                       }
+                      unit={unit}
+                      dimension
                     />
                   </div>
                   <div className="form-grid">
@@ -1281,6 +1388,8 @@ function App() {
                       onChange={(v) =>
                         updateRoll({ gaps: { ...roll.gaps, x: Number(v) } })
                       }
+                      unit={unit}
+                      dimension
                     />
                     <Field
                       label="Separación Y"
@@ -1288,6 +1397,8 @@ function App() {
                       onChange={(v) =>
                         updateRoll({ gaps: { ...roll.gaps, y: Number(v) } })
                       }
+                      unit={unit}
+                      dimension
                     />
                     <Field
                       label="Merma adicional"
@@ -1330,11 +1441,36 @@ function App() {
                   input={sheet}
                   result={sheetResult}
                   showMeasures={showMeasures}
+                  unit={unit}
+                  previewLayout={selectedSheetOption.layout}
                 />
               ) : (
-                <RollPreview input={roll} result={rollResult} />
+                <RollPreview input={roll} result={rollResult} unit={unit} />
               )}
             </div>
+            {mode === "sheet" && sheetResult.alternatives.length > 1 && (
+              <div className="layout-options" aria-label="Alternativas de corte">
+                <div className="layout-options-heading">
+                  <strong>Opciones de corte</strong>
+                  <span>Selecciona una para ver su montaje</span>
+                </div>
+                <div className="layout-options-list">
+                  {sheetResult.alternatives.map((option, index) => (
+                    <button
+                      key={`${option.strategy}-${option.piecesPerSheet}-${index}`}
+                      className={selectedAlternative === index ? "selected" : ""}
+                      onClick={() => setSelectedAlternative(index)}
+                    >
+                      <span>Opción {index + 1}</span>
+                      <strong>{option.piecesPerSheet} piezas</strong>
+                      <small>
+                        {option.orientation0Count} a 0° · {option.orientation90Count} a 90° · {num(option.utilizationPercent)}%
+                      </small>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             <div className="preview-note">
               <Lightbulb size={16} />
               <span>
