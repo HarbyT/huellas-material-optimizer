@@ -42,8 +42,6 @@ import type {
   Unit,
 } from "./types";
 
-const mm = (value: number) =>
-  `${Number.isInteger(value) ? value : value.toFixed(1)} mm`;
 const money = (value?: number) =>
   value == null
     ? "—"
@@ -644,8 +642,8 @@ function App() {
       material: mode === "sheet" ? sheet.materialName : roll.materialName,
       size:
         mode === "sheet"
-          ? `${sheet.sheetWidth} × ${sheet.sheetHeight} mm`
-          : `${roll.rollWidth} mm`,
+          ? `${dimensionLabel(sheet.sheetWidth, unit)} × ${dimensionLabel(sheet.sheetHeight, unit)}`
+          : dimensionLabel(roll.rollWidth, unit),
       quantity: mode === "sheet" ? sheet.quantity : roll.quantity,
       headline:
         mode === "sheet"
@@ -1165,8 +1163,8 @@ function App() {
                     >
                       {machines.map((machine) => (
                         <option key={machine.id} value={machine.id}>
-                          {machine.name} · {machine.maxWidth} ×{" "}
-                          {machine.maxHeight} mm
+                          {machine.name} · {dimensionLabel(machine.maxWidth, unit)} ×{" "}
+                          {dimensionLabel(machine.maxWidth, unit)} × {dimensionLabel(machine.maxHeight, unit)}
                         </option>
                       ))}
                     </select>
@@ -1696,7 +1694,7 @@ function App() {
                     >
                       <td>
                         <strong>
-                          {width} × {height} mm
+                          {dimensionLabel(width, unit)} × {dimensionLabel(height, unit)}
                         </strong>
                         {index === 0 && <span className="best-tag">MEJOR</span>}
                       </td>
@@ -1790,7 +1788,7 @@ function App() {
                     <div>
                       <strong>{preset.name}</strong>
                       <span>
-                        {preset.category} · {preset.width} × {preset.height} mm
+                        {preset.category} · {dimensionLabel(preset.width, unit)} × {dimensionLabel(preset.height, unit)}
                         · {preset.grammage} g/m² ·{" "}
                         {grainLabel(preset.grainDirection)}
                       </span>
